@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Jogo de Carros — Muito Simples</title>
+  <style>
+    :root{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial}
+    body{display:flex;align-items:center;justify-content:center;height:100vh;background:#111;margin:0;color:#fff}
+    .wrap{display:flex;flex-direction:column;align-items:center}
+    canvas{background:#0b6;height:600px;width:400px;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.6)}
+    .ui{margin-top:12px;text-align:center}
+    button{padding:.5rem 1rem;border-radius:8px;border:0;background:#1a73e8;color:#fff;cursor:pointer}
+    .info{margin-top:8px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <canvas id="game" width="400" height="600"></canvas>
+    <div class="ui">
+      <button id="startBtn">Iniciar / Reiniciar</button>
+      <div class="info" id="info">Pontuação: 0</div>
+      <div style="font-size:12px;margin-top:6px;opacity:.85">Controlo: ← → ou A D para mover</div>
+    </div>
+  </div>
+
+  <script>
+    // Jogo de carros muito simples — top-down, evita obstáculos
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+
+    // Jogador
+    const car = {
+      w: 40, h: 60,
+      x: W/2 - 20,
+      y: H - 80,
+      speed: 6
+    };
+
+    // Estado do jogo
+    let obstacles = [];
+    let keys = {};
+    let running = false;
+    let score = 0;
+    let spawnTimer = 0;
+    let difficulty = 1;
+    let rafId = null;
+
+    const infoEl = document.getElementById('info');
+    const startBtn = document.getElementById('startBtn');
+
+    function reset(){
+      car.x = W/2 - car.w/2;
+      obstacles = [];
+      score = 0;
+      spawnTimer = 0;
+      difficulty = 1;
+      running = true;
+      infoEl.textContent = 'Pontuação: 0';
+      if(rafId) cancelAnimationFrame(rafId);
+      loop();
+    }
+
+    function spawnObstacle(){
+      const minW = 40, maxW = 120;
+      const w = Math.floor(Math.random()*(maxW-minW))+minW;
+      const x = Math.floor(Math.random()*(W - w));
+      const speed = 2 + Math.random()*2 + difficulty*0.6;
+      obstacles.push({x, y:-60, w, h:30, speed});
+    }
+
+    function update(){
+      // input
+      if(keys['ArrowLeft'] || keys['a'] || keys['A']) car.x -= car.speed;
+      if(keys['ArrowRight'] || keys['d'] || keys['D']) car.x += car.speed;
+      car.x = Math.max(0, Math.min(W - car.w, car.x));
+
+      // spawn
+      spawnTimer += 1;
+      const spawnInterval = Math.max(25 - difficulty*2, 12);
+      if(spawnTimer >= spawnInterval){ spawnTimer = 0; spawnObstacle(); }
+
+      // update obstacles
+      for(let i = obstacles.length-1; i >= 0; i--){
+        const ob = obstacles[i];
+        ob.y += ob.speed;
+        // remove offscreen
+        if(ob.y > H + 50) { obstacles.splice(i,1); score += 1; }
+      }
+
+      // increase difficulty slowly
+      difficulty += 0.001;
+
+      // collision
+      for(const ob of obstacles){
+        if(rectsOverlap(car.x, car.y, car.w, car.h, ob.x, ob.y, ob.w, ob.h)){
+          running = false;
+        }
+      }
+
+      infoEl.textContent = 'Pontuação: ' + score + (running ? '' : ' — FIM');
+    }
+
+    function rectsOverlap(x1,y1,w1,h1,x2,y2,w2,h2){
+      return !(x1+w1 < x2 || x1 > x2+w2 || y1+h1 < y2 || y1 > y2+h2);
+    }
+
+    function draw(){
+      // clear
+      ctx.clearRect(0,0,W,H);
+
+      // pista
+      ctx.fillStyle = '#2b2b2b';
+      ctx.fillRect(40,0,W-80,H);
+      // linhas laterais
+      ctx.fillStyle = '#444';
+      ctx.fillRect(40,0,6,H);
+      ctx.fillRect(W-46,0,6,H);
+      // central dashed
+      ctx.strokeStyle = '#ddd';
+      ctx.lineWidth = 6;
+      ctx.setLineDash([20,18]);
+      ctx.beginPath();
+      ctx.moveTo(W/2,0);
+      ctx.lineTo(W/2,H);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // carro (jogador)
+      ctx.fillStyle = '#ff3b3b';
+      ctx.fillRect(car.x, car.y, car.w, car.h);
+      // roda simples
+      ctx.fillStyle = '#111';
+      ctx.fillRect(car.x+6, car.y+8, 8, 12);
+      ctx.fillRect(car.x+car.w-14, car.y+8, 8, 12);
+
+      // obstáculos
+      for(const ob of obstacles){
+        ctx.fillStyle = '#333';
+        ctx.fillRect(ob.x, ob.y, ob.w, ob.h);
+        // adiciona uma marca para parecer um carro
+        ctx.fillStyle = '#f6c65a';
+        ctx.fillRect(ob.x+6, ob.y+6, Math.max(8, ob.w-12), ob.h-12);
+      }
+
+      // HUD
+      ctx.fillStyle = 'rgba(0,0,0,0.5)';
+      ctx.fillRect(8,8,120,32);
+      ctx.fillStyle = '#fff';
+      ctx.font = '16px sans-serif';
+      ctx.fillText('Pontos: ' + score, 16, 30);
+
+      if(!running){
+        ctx.fillStyle = 'rgba(0,0,0,0.6)';
+        ctx.fillRect(0,H/2-50,W,100);
+        ctx.fillStyle = '#fff';
+        ctx.font = '28px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('FIM! Pontos: ' + score, W/2, H/2 - 6);
+        ctx.font = '14px sans-serif';
+        ctx.fillText('Pressiona Iniciar / Reiniciar para jogar outra vez', W/2, H/2 + 22);
+        ctx.textAlign = 'start';
+      }
+    }
+
+    function loop(){
+      update();
+      draw();
+      if(running) rafId = requestAnimationFrame(loop);
+      else cancelAnimationFrame(rafId);
+    }
+
+    // Controles
+    window.addEventListener('keydown', e => { keys[e.key] = true; });
+    window.addEventListener('keyup', e => { keys[e.key] = false; });
+
+    startBtn.addEventListener('click', () => { reset(); });
+
+    // Iniciar automaticamente com botão
+  </script>
+</body>
+</html>
