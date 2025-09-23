@@ -1,46 +1,60 @@
 <!doctype html>
-<html lang="pt-PT">
+<html lang="pt">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Jogo de Carros — Muito Simples</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Jogo de Carros</title>
   <style>
-    :root{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial}
-    body{display:flex;align-items:center;justify-content:center;height:100vh;background:#111;margin:0;color:#fff}
-    .wrap{display:flex;flex-direction:column;align-items:center}
-    canvas{background:#0b6;height:600px;width:400px;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.6)}
-    .ui{margin-top:12px;text-align:center}
-    button{padding:.5rem 1rem;border-radius:8px;border:0;background:#1a73e8;color:#fff;cursor:pointer}
-    .info{margin-top:8px}
+    body {
+      display:flex; flex-direction:column; align-items:center;
+      justify-content:center; height:100vh; margin:0; background:#111; color:#fff;
+      font-family: Arial, sans-serif;
+    }
+    canvas {
+      background:#0b6; height:600px; width:400px;
+      border-radius:8px; box-shadow:0 6px 20px rgba(0,0,0,.6);
+    }
+    .ui { margin-top:12px; text-align:center }
+    button {
+      padding:.5rem 1rem; border-radius:8px; border:0;
+      background:#1a73e8; color:#fff; cursor:pointer;
+    }
+    .controles {
+      margin-top:10px; display:flex; gap:20px; justify-content:center;
+    }
+    .btn {
+      background:#333; color:#fff; font-size:28px;
+      border:none; border-radius:10px; padding:20px 35px;
+      cursor:pointer; user-select:none;
+    }
+    .btn:active { background:#555; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <canvas id="game" width="400" height="600"></canvas>
-    <div class="ui">
-      <button id="startBtn">Iniciar / Reiniciar</button>
-      <div class="info" id="info">Pontuação: 0</div>
-      <div style="font-size:12px;margin-top:6px;opacity:.85">Controlo: ← → ou A D para mover</div>
-    </div>
+  <canvas id="game" width="400" height="600"></canvas>
+
+  <div class="ui">
+    <button id="startBtn">Iniciar / Reiniciar</button>
+    <div class="info" id="info">Pontuação: 0</div>
+  </div>
+
+  <!-- Controles para telemóvel -->
+  <div class="controles">
+    <button class="btn" id="btnLeft">◀️</button>
+    <button class="btn" id="btnRight">▶️</button>
   </div>
 
   <script>
-    // Jogo de carros muito simples — top-down, evita obstáculos
     const canvas = document.getElementById('game');
     const ctx = canvas.getContext('2d');
     const W = canvas.width, H = canvas.height;
 
     // Jogador
-    const car = {
-      w: 40, h: 60,
-      x: W/2 - 20,
-      y: H - 80,
-      speed: 6
-    };
+    const car = { w:40, h:60, x:W/2-20, y:H-80, speed:6 };
 
     // Estado do jogo
     let obstacles = [];
-    let keys = {};
+    let keys = {left:false, right:false};
     let running = false;
     let score = 0;
     let spawnTimer = 0;
@@ -72,8 +86,8 @@
 
     function update(){
       // input
-      if(keys['ArrowLeft'] || keys['a'] || keys['A']) car.x -= car.speed;
-      if(keys['ArrowRight'] || keys['d'] || keys['D']) car.x += car.speed;
+      if(keys.left) car.x -= car.speed;
+      if(keys.right) car.x += car.speed;
       car.x = Math.max(0, Math.min(W - car.w, car.x));
 
       // spawn
@@ -85,14 +99,13 @@
       for(let i = obstacles.length-1; i >= 0; i--){
         const ob = obstacles[i];
         ob.y += ob.speed;
-        // remove offscreen
         if(ob.y > H + 50) { obstacles.splice(i,1); score += 1; }
       }
 
-      // increase difficulty slowly
+      // increase difficulty
       difficulty += 0.001;
 
-      // collision
+      // colisão
       for(const ob of obstacles){
         if(rectsOverlap(car.x, car.y, car.w, car.h, ob.x, ob.y, ob.w, ob.h)){
           running = false;
@@ -107,17 +120,16 @@
     }
 
     function draw(){
-      // clear
       ctx.clearRect(0,0,W,H);
 
       // pista
       ctx.fillStyle = '#2b2b2b';
       ctx.fillRect(40,0,W-80,H);
-      // linhas laterais
+
       ctx.fillStyle = '#444';
       ctx.fillRect(40,0,6,H);
       ctx.fillRect(W-46,0,6,H);
-      // central dashed
+
       ctx.strokeStyle = '#ddd';
       ctx.lineWidth = 6;
       ctx.setLineDash([20,18]);
@@ -127,10 +139,10 @@
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // carro (jogador)
+      // carro
       ctx.fillStyle = '#ff3b3b';
       ctx.fillRect(car.x, car.y, car.w, car.h);
-      // roda simples
+
       ctx.fillStyle = '#111';
       ctx.fillRect(car.x+6, car.y+8, 8, 12);
       ctx.fillRect(car.x+car.w-14, car.y+8, 8, 12);
@@ -139,17 +151,9 @@
       for(const ob of obstacles){
         ctx.fillStyle = '#333';
         ctx.fillRect(ob.x, ob.y, ob.w, ob.h);
-        // adiciona uma marca para parecer um carro
         ctx.fillStyle = '#f6c65a';
         ctx.fillRect(ob.x+6, ob.y+6, Math.max(8, ob.w-12), ob.h-12);
       }
-
-      // HUD
-      ctx.fillStyle = 'rgba(0,0,0,0.5)';
-      ctx.fillRect(8,8,120,32);
-      ctx.fillStyle = '#fff';
-      ctx.font = '16px sans-serif';
-      ctx.fillText('Pontos: ' + score, 16, 30);
 
       if(!running){
         ctx.fillStyle = 'rgba(0,0,0,0.6)';
@@ -159,7 +163,7 @@
         ctx.textAlign = 'center';
         ctx.fillText('FIM! Pontos: ' + score, W/2, H/2 - 6);
         ctx.font = '14px sans-serif';
-        ctx.fillText('Pressiona Iniciar / Reiniciar para jogar outra vez', W/2, H/2 + 22);
+        ctx.fillText('Pressiona Iniciar / Reiniciar', W/2, H/2 + 22);
         ctx.textAlign = 'start';
       }
     }
@@ -171,13 +175,23 @@
       else cancelAnimationFrame(rafId);
     }
 
-    // Controles
-    window.addEventListener('keydown', e => { keys[e.key] = true; });
-    window.addEventListener('keyup', e => { keys[e.key] = false; });
+    // Controles por teclado
+    window.addEventListener('keydown', e => {
+      if(e.key === 'ArrowLeft' || e.key === 'a') keys.left = true;
+      if(e.key === 'ArrowRight' || e.key === 'd') keys.right = true;
+    });
+    window.addEventListener('keyup', e => {
+      if(e.key === 'ArrowLeft' || e.key === 'a') keys.left = false;
+      if(e.key === 'ArrowRight' || e.key === 'd') keys.right = false;
+    });
+
+    // Controles por toque (telemóvel)
+    document.getElementById("btnLeft").addEventListener("touchstart", () => keys.left = true);
+    document.getElementById("btnLeft").addEventListener("touchend", () => keys.left = false);
+    document.getElementById("btnRight").addEventListener("touchstart", () => keys.right = true);
+    document.getElementById("btnRight").addEventListener("touchend", () => keys.right = false);
 
     startBtn.addEventListener('click', () => { reset(); });
-
-    // Iniciar automaticamente com botão
   </script>
 </body>
 </html>
